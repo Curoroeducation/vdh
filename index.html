@@ -66,7 +66,7 @@ button.primary:active:not(:disabled){background:var(--color-muted)}
 button:disabled{background:var(--color-paper);color:var(--color-muted);cursor:not-allowed}
 :focus-visible{outline:3px solid var(--color-accent);outline-offset:2px}
 input{caret-color:var(--color-accent)}
-input[type=text],input[type=date]{width:100%;min-width:0;min-height:40px;background:var(--color-paper);border:1px solid var(--color-muted);padding:8px 12px}
+input[type=time],input[type=text],input[type=date]{width:100%;min-width:0;min-height:40px;background:var(--color-paper);border:1px solid var(--color-muted);padding:8px 12px}
 input[type=text]:hover,input[type=date]:hover{border-color:var(--color-ink)}
 label.field{display:flex;flex-direction:column;gap:4px;font-size:14px;color:var(--color-muted);flex:1;min-width:0}
 label.field input{color:var(--color-ink);font-size:16px}
@@ -121,6 +121,11 @@ progress::-webkit-progress-value{background:var(--color-accent)}
 progress::-moz-progress-bar{background:var(--color-accent)}
 .trip{display:flex;flex-direction:column;gap:8px;padding:12px 0;border-bottom:1px solid var(--color-rule)}
 .sncb{display:block;text-align:center;background:var(--color-ink);color:var(--color-paper);text-decoration:none;font-weight:600;border-radius:var(--radius);padding:12px}
+.tripForm{display:flex;flex-direction:column;gap:12px}
+.train{display:grid;grid-template-columns:1fr auto;gap:4px 12px;padding:12px 0;border-bottom:1px solid var(--color-rule)}
+.train strong{font-size:18px}
+.train small{color:var(--color-muted);font-size:14px}
+.train .late{color:var(--color-error)}
 @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
 </style>
 </head>
@@ -214,9 +219,15 @@ progress::-moz-progress-bar{background:var(--color-accent)}
   </section></div>
   <div class="view" id="v-trajets"><section>
     <h2>Mes trajets</h2>
-    <div class="trip"><strong>Assesse vers Louvain-la-Neuve</strong><label class="field">Quand je pars<input type="text" id="trip1" maxlength="40" autocomplete="off" placeholder="Dimanche, 18 h"></label></div>
-    <div class="trip"><strong>Louvain-la-Neuve vers Assesse</strong><label class="field">Quand je pars<input type="text" id="trip2" maxlength="40" autocomplete="off" placeholder="Vendredi, 17 h"></label></div>
-    <a class="sncb" href="https://www.belgiantrain.be/fr" target="_blank" rel="noopener">Voir les horaires sur la SNCB</a>
+    <form id="tripForm" class="tripForm">
+      <label class="field">Gare de départ<input type="text" id="from" value="Assesse" autocomplete="off" required></label>
+      <label class="field">Gare d'arrivée<input type="text" id="to" value="Louvain-la-Neuve" autocomplete="off" required></label>
+      <button type="button" id="swap">Inverser le trajet</button>
+      <div class="row"><label class="field">Jour<input type="date" id="tripDay"></label><label class="field">Heure<input type="time" id="tripTime"></label></div>
+      <button class="primary">Voir les trains</button>
+    </form>
+    <div id="trains" aria-live="polite"></div>
+    <p class="soft small">Horaires fournis par iRail. Vérifie le quai à la gare. <a href="https://www.belgiantrain.be/fr" target="_blank" rel="noopener">Acheter un billet sur le site SNCB</a></p>
   </section></div>
 </main>
 <footer id="where"></footer>
@@ -648,7 +659,7 @@ const PREF_KEY = 'vdh.reglages';
 let pref = {saved: 0};
 try { Object.assign(pref, JSON.parse(localStorage.getItem(PREF_KEY))); } catch {}
 const keep = () => { try { localStorage.setItem(PREF_KEY, JSON.stringify(pref)); } catch {} };
-for (const id of ['foodBudget', 'goalName', 'goalTarget', 'trip1', 'trip2']) {
+for (const id of ['foodBudget', 'goalName', 'goalTarget', 'from', 'to', 'tripTime']) {
   if (typeof pref[id] === 'string') $(id).value = pref[id];
   $(id).addEventListener('input', () => { pref[id] = $(id).value; keep(); renderGoal(); });
 }
@@ -670,6 +681,48 @@ function moveSaving(sign) {
 $('goalAdd').addEventListener('click', () => moveSaving(1));
 $('goalSub').addEventListener('click', () => moveSaving(-1));
 renderGoal();
+
+/* ---------- trains (iRail) ---------- */
+const hour = t => new Date(t * 1000).toLocaleTimeString('fr-BE', {hour:'2-digit', minute:'2-digit', timeZone:'Europe/Brussels'});
+$('tripDay').value = iso(new Date());
+if (!$('tripTime').value) $('tripTime').value = new Date().toTimeString().slice(0, 5);
+const message = text => { const p = document.createElement('p'); p.textContent = text; $('trains').replaceChildren(p); };
+
+function trainRow(c) {
+  const row = document.createElement('div'), main = document.createElement('strong'), length = document.createElement('small'), info = document.createElement('small');
+  const late = Math.round(+c.departure.delay / 60), changes = c.vias ? +c.vias.number : 0;
+  row.className = 'train';
+  const day = new Date(c.departure.time * 1000).toLocaleDateString('fr-BE', {weekday:'short', day:'numeric', timeZone:'Europe/Brussels'});
+  main.textContent = `${day} ${hour(c.departure.time)} → ${hour(c.arrival.time)}`;
+  length.textContent = `${Math.round(c.duration / 60)} min`;
+  info.textContent = [c.departure.platform && c.departure.platform !== '?' ? `Voie ${c.departure.platform}` : '', changes ? `${changes} correspondance${changes > 1 ? 's' : ''}` : 'direct',
+    +c.departure.canceled ? 'SUPPRIMÉ' : late ? `retard ${late} min` : ''].filter(Boolean).join(', ');
+  if (late || +c.departure.canceled) info.className = 'late';
+  row.append(main, length, info);
+  return row;
+}
+
+$('tripForm').addEventListener('submit', async event => {
+  event.preventDefault();
+  const [y, m, d] = ($('tripDay').value || iso(new Date())).split('-');
+  const query = new URLSearchParams({from: $('from').value.trim(), to: $('to').value.trim(), date: d + m + y.slice(2),
+    time: $('tripTime').value.replace(':', ''), timesel: 'departure', format: 'json', lang: 'fr'});
+  message('Recherche des trains…');
+  try {
+    const answer = await fetch('https://api.irail.be/v1/connections/?' + query);
+    if (answer.status === 404 || answer.status === 400) return message('Aucun train trouvé. Vérifie le nom des gares.');
+    if (!answer.ok) throw new Error(answer.status);
+    const list = (await answer.json()).connection || [];
+    if (!list.length) return message('Aucun train trouvé à cette heure.');
+    $('trains').replaceChildren(...list.map(trainRow));
+  } catch {
+    message('Impossible de joindre les horaires. Vérifie ta connexion et réessaie.');
+  }
+});
+$('swap').addEventListener('click', () => {
+  [$('from').value, $('to').value] = [$('to').value, $('from').value];
+  pref.from = $('from').value; pref.to = $('to').value; keep();
+});
 
 syncKind();
 renderPlan();
