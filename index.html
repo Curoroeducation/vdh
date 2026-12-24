@@ -47,7 +47,7 @@ section{display:flex;flex-direction:column;gap:12px;min-width:0}
 dl{margin:0;display:grid;grid-template-columns:1fr auto;row-gap:4px}
 dt,dd{margin:0}dd{text-align:right;font-weight:600}
 dl .total{display:none}
-.tabs{display:grid;grid-template-columns:repeat(3,1fr);gap:4px;background:var(--color-paper-3);border-radius:var(--radius);padding:4px;position:sticky;top:8px;z-index:1}
+.tabs{display:grid;grid-template-columns:repeat(4,1fr);gap:4px;background:var(--color-paper-3);border-radius:var(--radius);padding:4px;position:sticky;top:8px;z-index:1}
 .tabs a{text-align:center;text-decoration:none;color:var(--color-muted);font-weight:600;padding:8px;border-radius:8px;border:1px solid transparent}
 .tabs a:hover{color:var(--color-ink)}
 .tabs a:active{background:var(--color-paper-2)}
@@ -115,6 +115,12 @@ li small{display:block;color:var(--color-muted)}
 li button{min-height:32px;padding:4px 12px;font-size:14px}
 li button.sure{color:var(--color-error);border-color:var(--color-error)}
 footer{font-size:14px;color:var(--color-muted);padding-block:16px 32px}
+progress{width:100%;height:12px;appearance:none;border:0;border-radius:var(--radius-pill);overflow:hidden;background:var(--color-paper-3)}
+progress::-webkit-progress-bar{background:var(--color-paper-3)}
+progress::-webkit-progress-value{background:var(--color-accent)}
+progress::-moz-progress-bar{background:var(--color-accent)}
+.trip{display:flex;flex-direction:column;gap:8px;padding:12px 0;border-bottom:1px solid var(--color-rule)}
+.sncb{display:block;text-align:center;background:var(--color-ink);color:var(--color-paper);text-decoration:none;font-weight:600;border-radius:var(--radius);padding:12px}
 @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
 </style>
 </head>
@@ -138,7 +144,7 @@ footer{font-size:14px;color:var(--color-muted);padding-block:16px 32px}
       <dt class="total">Il reste</dt><dd class="total" id="sLeft"></dd>
     </dl>
   </section>
-  <nav class="tabs" aria-label="Vues"><a href="#semaine">Semaine</a><a href="#mois">Mois</a><a href="#plan">Plan</a></nav>
+  <nav class="tabs" aria-label="Vues"><a href="#semaine">Semaine</a><a href="#mois">Mois</a><a href="#plan">Plan</a><a href="#trajets">Trajets</a></nav>
   <div class="view two" id="v-semaine"><section>
     <h2>Cette semaine</h2>
     <div id="tiles"></div>
@@ -186,6 +192,14 @@ footer{font-size:14px;color:var(--color-muted);padding-block:16px 32px}
     <ul id="list"></ul>
   </section></div>
   <div class="view" id="v-plan"><section>
+    <h2>Mon épargne</h2>
+    <label class="field">Pour quoi ?<input type="text" id="goalName" maxlength="40" autocomplete="off" placeholder="Vacances"></label>
+    <label class="field">Objectif en €<input type="text" id="goalTarget" inputmode="decimal" autocomplete="off" placeholder="300"></label>
+    <progress id="goalBar" max="1" value="0" aria-label="Progression de l'épargne"></progress>
+    <p id="goalText" aria-live="polite"></p>
+    <div class="row"><label class="field">Montant en €<input type="text" id="goalAmount" inputmode="decimal" autocomplete="off" placeholder="20"></label>
+      <button type="button" class="primary" id="goalAdd">Mettre de côté</button><button type="button" id="goalSub">Reprendre</button></div>
+  </section><section>
     <h2>Nourriture</h2>
     <label class="field">Mon budget nourriture du mois, en €<input type="text" id="foodBudget" inputmode="decimal" autocomplete="off" value="400"></label>
     <fieldset class="choices" aria-label="Maximum par jour">
@@ -197,6 +211,12 @@ footer{font-size:14px;color:var(--color-muted);padding-block:16px 32px}
     <h3>Défi 30 jours</h3>
     <div id="challenge"></div>
     <p id="score" aria-live="polite"></p>
+  </section></div>
+  <div class="view" id="v-trajets"><section>
+    <h2>Mes trajets</h2>
+    <div class="trip"><strong>Assesse vers Louvain-la-Neuve</strong><label class="field">Quand je pars<input type="text" id="trip1" maxlength="40" autocomplete="off" placeholder="Dimanche, 18 h"></label></div>
+    <div class="trip"><strong>Louvain-la-Neuve vers Assesse</strong><label class="field">Quand je pars<input type="text" id="trip2" maxlength="40" autocomplete="off" placeholder="Vendredi, 17 h"></label></div>
+    <a class="sncb" href="https://www.belgiantrain.be/fr" target="_blank" rel="noopener">Voir les horaires sur la SNCB</a>
   </section></div>
 </main>
 <footer id="where"></footer>
@@ -615,13 +635,41 @@ document.addEventListener('visibilitychange', () => {
 
 /* ---------- onglets ---------- */
 function showView() {
-  const name = ['semaine', 'mois', 'plan'].find(n => location.hash === '#' + n) || 'semaine';
+  const name = ['semaine', 'mois', 'plan', 'trajets'].find(n => location.hash === '#' + n) || 'semaine';
   document.querySelectorAll('.view').forEach(v => v.hidden = v.id !== 'v-' + name);
   document.querySelectorAll('.tabs a').forEach(a => a.hash === '#' + name ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current'));
 }
 addEventListener('hashchange', showView);
 showView();
 $('startEmpty').addEventListener('click', () => { location.hash = 'semaine'; showView(); $('addFold').open = true; $('money').focus(); });
+
+/* ---------- réglages, épargne, trajets (sur cet appareil) ---------- */
+const PREF_KEY = 'vdh.reglages';
+let pref = {saved: 0};
+try { Object.assign(pref, JSON.parse(localStorage.getItem(PREF_KEY))); } catch {}
+const keep = () => { try { localStorage.setItem(PREF_KEY, JSON.stringify(pref)); } catch {} };
+for (const id of ['foodBudget', 'goalName', 'goalTarget', 'trip1', 'trip2']) {
+  if (typeof pref[id] === 'string') $(id).value = pref[id];
+  $(id).addEventListener('input', () => { pref[id] = $(id).value; keep(); renderGoal(); });
+}
+const savedCap = document.querySelector(`[name=cap][value="${+pref.cap}"]`);
+if (savedCap) savedCap.checked = true;
+document.querySelectorAll('[name=cap]').forEach(r => r.addEventListener('change', () => { pref.cap = r.value; keep(); }));
+
+function renderGoal() {
+  const target = parseMoney($('goalTarget').value), name = $('goalName').value.trim();
+  $('goalBar').value = target ? Math.min(1, pref.saved / target) : 0;
+  $('goalText').textContent = `${eur(pref.saved)} de côté${target ? ` sur ${eur(target)}` : ''}${name ? ` pour ${name}` : ''}.`
+    + (target ? (pref.saved >= target ? ' Objectif atteint.' : ` Encore ${eur(target - pref.saved)}.`) : '');
+}
+function moveSaving(sign) {
+  const cents = parseMoney($('goalAmount').value);
+  if (cents === null) { $('goalText').textContent = 'Écris un montant comme 20.'; return; }
+  pref.saved = Math.max(0, pref.saved + sign * cents); keep(); $('goalAmount').value = ''; renderGoal();
+}
+$('goalAdd').addEventListener('click', () => moveSaving(1));
+$('goalSub').addEventListener('click', () => moveSaving(-1));
+renderGoal();
 
 syncKind();
 renderPlan();
