@@ -1,0 +1,633 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Fin de mois</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="theme-color" content="#6050DC">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="VDH">
+<meta name="description" content="Fin de mois : suis ce qu’il te reste sur le mois et tes petites dépenses d’étudiant.">
+<meta name="claude:search" content="Application de budget pour étudiant : on note ses rentrées et ses dépenses, elle affiche ce qui reste sur le mois, compte les petites dépenses par semaine avec des boutons + et −, avec un graphique précis du mois. Elle propose un maximum par jour pour la nourriture, un défi de 30 jours et le montant économisé si on le tient.">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Epilogue:wght@400;600;700&display=swap">
+<style>
+/* Hallmark · shape: app screen · genre: editorial · theme: Ink (by request) · redesign: full
+ * nav: wordmark and month, three hash tabs · signature: the week ledger · states: loading, empty, error, full · ink: paper · data: sample until the user enters their own
+ * axes: light/grotesk-sans/chromatic-teal · posture: restrained · v2.0.0 */
+/* Hallmark · pre-emit critique: P4 H4 E4 S4 R4 V3 · weakest: V, the balance stays the one large figure */
+/* waive 22 · ink and greys at zero chroma · the Ink theme prints in plain black */
+:root{
+  color-scheme:light;
+  --color-paper:oklch(99.5% 0.003 100);--color-paper-2:oklch(97% 0.004 100);--color-paper-3:oklch(94% 0.006 100);
+  --color-ink:oklch(16% 0 0);--color-muted:oklch(44% 0 0);--color-rule:oklch(89% 0.004 100);
+  --color-accent:oklch(50% 0.095 188);--color-accent-ink:oklch(99.5% 0.003 100);--color-accent-soft:oklch(93% 0.05 190);--color-accent-soft-ink:oklch(27% 0.045 190);
+  --color-error:oklch(52% 0.19 27);--font-body:"Epilogue",ui-sans-serif,system-ui,sans-serif;--radius:10px;--radius-pill:999px;
+}
+*{box-sizing:border-box;scrollbar-color:var(--color-rule) var(--color-paper)}
+html,body{margin:0;overflow-x:clip}
+body{background:var(--color-paper);color:var(--color-ink);font:16px/1.55 var(--font-body)}
+::selection{background:var(--color-accent-soft);color:var(--color-accent-soft-ink)}
+[hidden]{display:none!important}
+h1,h2,h3,p{margin:0}
+h1,h2,h3{font-weight:700;letter-spacing:-.02em;line-height:1.1;text-wrap:balance;overflow-wrap:break-word;min-width:0}
+h1{font-size:18px}h2{font-size:20px}h3{font-size:16px;margin-top:8px}
+.bar,main,footer{max-width:960px;margin:0 auto;padding-inline:20px}
+.bar{display:flex;justify-content:space-between;align-items:baseline;gap:16px;padding-block:16px}
+.soft,#month{color:var(--color-muted)}
+.small{font-size:14px}
+section{display:flex;flex-direction:column;gap:12px;min-width:0}
+#note{flex-direction:row;flex-wrap:wrap;align-items:center;justify-content:space-between;background:var(--color-accent-soft);color:var(--color-accent-soft-ink);border-radius:var(--radius);padding:8px 8px 8px 16px;margin-bottom:16px}
+.summary{display:grid;grid-template-columns:minmax(0,1fr);gap:16px;align-items:end;padding-block:16px 24px;border-top:1px solid var(--color-ink)}
+#amount{font-size:clamp(48px,13vw,88px);font-weight:700;letter-spacing:-.04em;line-height:1;overflow-wrap:break-word}
+#hero.bad #amount,#hero.bad #lead,#error{color:var(--color-error)}
+dl{margin:0;display:grid;grid-template-columns:1fr auto;row-gap:4px}
+dt,dd{margin:0}dd{text-align:right;font-weight:600}
+dl .total{display:none}
+.tabs{display:grid;grid-template-columns:repeat(3,1fr);gap:4px;background:var(--color-paper-3);border-radius:var(--radius);padding:4px;position:sticky;top:8px;z-index:1}
+.tabs a{text-align:center;text-decoration:none;color:var(--color-muted);font-weight:600;padding:8px;border-radius:8px;border:1px solid transparent}
+.tabs a:hover{color:var(--color-ink)}
+.tabs a:active{background:var(--color-paper-2)}
+.tabs a[aria-current]{background:var(--color-paper);color:var(--color-ink);border-color:var(--color-rule)}
+.view{display:grid;grid-template-columns:minmax(0,1fr);gap:40px;padding-block:24px;align-content:start}
+@media (min-width:760px){.summary{grid-template-columns:minmax(0,1.5fr) minmax(0,1fr)}.two{grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);align-items:start}#v-plan{max-width:560px}}
+details.fold>summary{cursor:pointer;font-weight:600;padding:16px 0;border-bottom:1px solid var(--color-rule)}
+details.fold>section{padding:16px 0}
+details.fold>section>h2{display:none}
+button,input{font:inherit;color:inherit;border-radius:var(--radius)}
+button{cursor:pointer;min-height:40px;background:var(--color-paper-2);border:1px solid var(--color-rule);padding:8px 16px;font-weight:600}
+button:hover:not(:disabled){border-color:var(--color-ink)}
+button:active:not(:disabled){background:var(--color-paper-3)}
+button.primary{background:var(--color-ink);border-color:var(--color-ink);color:var(--color-paper)}
+button.primary:active:not(:disabled){background:var(--color-muted)}
+button:disabled{background:var(--color-paper);color:var(--color-muted);cursor:not-allowed}
+:focus-visible{outline:3px solid var(--color-accent);outline-offset:2px}
+input{caret-color:var(--color-accent)}
+input[type=text],input[type=date]{width:100%;min-width:0;min-height:40px;background:var(--color-paper);border:1px solid var(--color-muted);padding:8px 12px}
+input[type=text]:hover,input[type=date]:hover{border-color:var(--color-ink)}
+label.field{display:flex;flex-direction:column;gap:4px;font-size:14px;color:var(--color-muted);flex:1;min-width:0}
+label.field input{color:var(--color-ink);font-size:16px}
+.row{display:flex;gap:12px;align-items:flex-end;flex-wrap:wrap}
+.choices{display:flex;flex-wrap:wrap;gap:8px;border:0;padding:0;margin:0}
+.choices input{position:absolute;opacity:0;pointer-events:none}
+.choices label{cursor:pointer;border:1px solid var(--color-rule);border-radius:var(--radius-pill);padding:4px 12px;font-size:14px}
+.choices label:hover{border-color:var(--color-ink)}
+.choices input:checked+label{background:var(--color-accent-soft);color:var(--color-accent-soft-ink);border-color:var(--color-accent-soft);font-weight:600}
+.choices input:focus-visible+label{outline:3px solid var(--color-accent)}
+#tiles{border-top:1px solid var(--color-ink)}
+.tile{display:grid;grid-template-columns:minmax(0,1fr) 72px auto;align-items:center;gap:12px;padding:12px 0;border-bottom:1px solid var(--color-rule)}
+.tile input[type=text]{border:0;border-bottom:1px solid var(--color-muted);border-radius:0;padding:0;text-align:right;color:var(--color-muted)}
+.tile div{display:flex;align-items:center;gap:12px}
+.tile button{width:44px;min-height:44px;padding:0;font-size:20px}
+.tile b{min-width:24px;text-align:center;font-size:20px}
+#weekText{display:none}
+#weekTotal{display:table;margin-top:4px;background:var(--color-accent-soft);color:var(--color-accent-soft-ink);border-radius:var(--radius-pill);padding:4px 12px;font-weight:600}
+.legend{display:flex;flex-wrap:wrap;gap:4px 16px;font-size:14px;color:var(--color-muted)}
+.legend i{display:inline-block;width:16px;height:2px;vertical-align:middle;margin-right:8px;background:var(--color-ink)}
+.legend i.pace{background:var(--color-muted);height:1px}
+#dayInfo{min-height:52px}
+#chart{min-height:300px;touch-action:pan-y}
+#chart svg{display:block;width:100%;overflow:visible}
+#chart text{fill:var(--color-muted);font:12px var(--font-body)}
+#chart .title{fill:var(--color-ink);font-weight:600}
+#chart .grid{stroke:var(--color-rule)}
+#chart .zero{stroke:var(--color-ink)}
+#chart .pace{stroke:var(--color-muted);fill:none}
+#chart .left{stroke:var(--color-ink);stroke-width:2;fill:none}
+#chart .spent{fill:var(--color-ink)}
+#chart .cursor{stroke:var(--color-accent)}
+#chart .dot{fill:var(--color-accent)}
+details>summary{cursor:pointer}
+.scroll{overflow:auto;max-height:280px;margin-top:8px}
+table{width:100%;border-collapse:collapse;font-size:14px}
+th,td{padding:8px 0;text-align:right;border-bottom:1px solid var(--color-rule)}
+th:first-child,td:first-child{text-align:left}
+#challenge{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:8px}
+#challenge button{padding:0}
+#challenge [aria-pressed=true]{background:var(--color-accent);border-color:var(--color-accent);color:var(--color-accent-ink)}
+ul{list-style:none;margin:0;padding:0;max-height:440px;overflow:auto;border-top:1px solid var(--color-ink)}
+li{display:flex;align-items:center;gap:12px;padding:8px 0;border-bottom:1px solid var(--color-rule)}
+li div{flex:1;min-width:0;overflow-wrap:anywhere}
+li small{display:block;color:var(--color-muted)}
+li button{min-height:32px;padding:4px 12px;font-size:14px}
+li button.sure{color:var(--color-error);border-color:var(--color-error)}
+footer{font-size:14px;color:var(--color-muted);padding-block:16px 32px}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+</style>
+</head>
+<body>
+<header class="bar"><h1>Fin de mois</h1><span id="month"></span></header>
+<main>
+  <section id="note" class="wide" hidden>
+    <p class="soft">Exemple. Ajoute un achat pour commencer.</p>
+    <button type="button" id="startEmpty">Commencer à zéro</button>
+  </section>
+  <section class="summary wide">
+  <div id="hero" aria-live="polite">
+    <p id="lead">Chargement de tes chiffres…</p>
+    <p id="amount">…</p>
+    <p id="sub"></p>
+  </div>
+  <dl>
+      <dt>Rentrées</dt><dd id="sInc"></dd>
+      <dt>Charges fixes</dt><dd id="sFix"></dd>
+      <dt>Dépenses</dt><dd id="sExp"></dd>
+      <dt class="total">Il reste</dt><dd class="total" id="sLeft"></dd>
+    </dl>
+  </section>
+  <nav class="tabs" aria-label="Vues"><a href="#semaine">Semaine</a><a href="#mois">Mois</a><a href="#plan">Plan</a></nav>
+  <div class="view two" id="v-semaine"><section>
+    <h2>Cette semaine</h2>
+    <div id="tiles"></div>
+    <div aria-live="polite"><p id="weekTitle" class="soft small"></p><p id="weekText"></p><p id="weekTotal"></p><p id="lastWeek" class="soft small"></p></div>
+  </section><div><details class="fold" id="addFold"><summary>Autre dépense ou rentrée</summary><section>
+    <h2>Ajouter</h2>
+    <form id="addForm" novalidate style="display:flex;flex-direction:column;gap:12px">
+      <fieldset class="choices" aria-label="Type">
+        <input type="radio" name="kind" id="kExp" value="exp" checked><label for="kExp">Dépense</label>
+        <input type="radio" name="kind" id="kFix" value="fix"><label for="kFix">Charge fixe</label>
+        <input type="radio" name="kind" id="kInc" value="inc"><label for="kInc">Rentrée d'argent</label>
+      </fieldset>
+      <div class="row">
+        <label class="field" style="flex:0 1 130px">Montant en €<input type="text" id="money" inputmode="decimal" autocomplete="off" placeholder="12,50"></label>
+        <label class="field" style="flex:1 1 160px"><span id="labelTitle">Quoi ? (facultatif)</span><input type="text" id="label" maxlength="60" autocomplete="off"></label>
+      </div>
+      <fieldset class="choices" id="cats" aria-label="Catégorie">
+        <input type="radio" name="cat" id="c0" value="Courses" checked><label for="c0">Courses</label>
+        <input type="radio" name="cat" id="c1" value="Repas dehors"><label for="c1">Repas dehors</label>
+        <input type="radio" name="cat" id="c2" value="Transport"><label for="c2">Transport</label>
+        <input type="radio" name="cat" id="c3" value="Sorties"><label for="c3">Sorties</label>
+        <input type="radio" name="cat" id="c4" value="Études"><label for="c4">Études</label>
+        <input type="radio" name="cat" id="c5" value="Autre"><label for="c5">Autre</label>
+      </fieldset>
+      <label class="field" id="dateField">Date<input type="date" id="date"></label>
+      <label id="monthlyField" hidden><input type="checkbox" id="monthly" checked> Revient chaque mois</label>
+      <p id="error" role="alert" hidden></p>
+      <button class="primary" id="submit" disabled>Ajouter la dépense</button>
+    </form>
+  </section></details><details class="fold"><summary>Je peux me l’offrir ?</summary><section>
+    <h2>Je peux me l'offrir ?</h2>
+    <label class="field">Prix en €<input type="text" id="price" inputmode="decimal" autocomplete="off" placeholder="35"></label>
+    <p id="verdict" class="soft">Tape un prix pour voir ce que ça change. Rien n'est enregistré.</p>
+  </section></details></div></div>
+  <div class="view two" id="v-mois"><section>
+    <h2>Le mois</h2>
+    <div class="legend"><span><i></i>Reste</span><span><i class="pace"></i>Rythme régulier</span></div>
+    <p id="dayInfo" aria-live="polite"></p>
+    <div id="chart" tabindex="0" role="img" aria-label="Argent restant et dépenses jour par jour. Flèches gauche et droite pour parcourir les jours."></div>
+    <details><summary>Tableau</summary>
+      <div class="scroll"><table><thead><tr><th scope="col">Jour</th><th scope="col">Dépensé</th><th scope="col">Reste</th></tr></thead><tbody id="rows"></tbody></table></div>
+    </details>
+  </section><section>
+    <h2>Écritures</h2>
+    <ul id="list"></ul>
+  </section></div>
+  <div class="view" id="v-plan"><section>
+    <h2>Nourriture</h2>
+    <label class="field">Mon budget nourriture du mois, en €<input type="text" id="foodBudget" inputmode="decimal" autocomplete="off" value="400"></label>
+    <fieldset class="choices" aria-label="Maximum par jour">
+      <input type="radio" name="cap" id="cap6" value="600"><label for="cap6">Serré : 6 € / jour</label>
+      <input type="radio" name="cap" id="cap8" value="800" checked><label for="cap8">Équilibré : 8 € / jour</label>
+      <input type="radio" name="cap" id="cap10" value="1000"><label for="cap10">Confort : 10 € / jour</label>
+    </fieldset>
+    <div aria-live="polite"><p id="capText"></p><p id="capGain"></p></div>
+    <h3>Défi 30 jours</h3>
+    <div id="challenge"></div>
+    <p id="score" aria-live="polite"></p>
+  </section></div>
+</main>
+<footer id="where"></footer>
+
+<script>
+const $ = id => document.getElementById(id);
+const eur = c => new Intl.NumberFormat('fr-BE', {style:'currency', currency:'EUR'}).format(c / 100);
+const iso = d => `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+const longDay = s => new Date(s + 'T12:00').toLocaleDateString('fr-BE', {day:'numeric', month:'long'});
+const newId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+const parseMoney = s => {
+  const t = s.replace(/[\s€]/g, '').replace(',', '.');
+  return /^\d{1,7}(\.\d{1,2})?$/.test(t) && +t > 0 ? Math.round(+t * 100) : null;
+};
+
+let items = new Map();   // ce que la personne a saisi
+let ready = false;       // vrai quand la lecture a répondu
+let col = null;          // collection privée (version en ligne)
+let unsubscribe = null, subscribedMonth = '';
+let selectedDay = null, pendingDelete = null;
+const LOCAL_KEY = 'findemois.v1';
+
+function demoItems(now) {
+  const month = iso(now).slice(0, 7);
+  const e = (kind, label, cents, day, cat) => ({id:'demo' + kind + label + day, kind, label, cents, cat:cat || '', date:`${month}-${String(day).padStart(2,'0')}`, scope:kind === 'exp' ? month : 'monthly'});
+  const list = [
+    e('inc','Bourse',42000,1), e('inc','Job étudiant',38000,1), e('inc','Aide des parents',15000,1),
+    e('fix','Loyer du kot',45000,1), e('fix','Téléphone',1500,1), e('fix','Abonnement de bus',1200,1),
+  ];
+  const pattern = [[3240,'Courses','Courses de la semaine'],null,[650,'Repas dehors','Sandwich'],[420,'Transport','Ticket'],null,[1800,'Sorties','Cinéma'],[1250,'Études','Syllabus']];
+  for (let d = 1; d <= now.getDate(); d++) {
+    const p = pattern[(d - 1) % pattern.length];
+    if (p) list.push(e('exp', p[2], p[0], d, p[1]));
+  }
+  return list;
+}
+
+const isDemo = () => ready && ![...items.values()].some(x => x.kind !== 'ok');
+
+function compute(now) {
+  const today = iso(now), month = today.slice(0, 7);
+  const all = isDemo() ? demoItems(now) : [...items.values()];
+  const mine = all.filter(x => ['inc','fix','exp'].includes(x.kind) && (x.scope === 'monthly' ? x.date.slice(0, 7) <= month : x.date.slice(0, 7) === month));
+  const sum = f => mine.filter(f).reduce((t, x) => t + x.cents, 0);
+  const inc = sum(x => x.kind === 'inc'), fix = sum(x => x.kind === 'fix'), exp = sum(x => x.kind === 'exp');
+  const spentToday = sum(x => x.kind === 'exp' && x.date === today);
+  const days = new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate();
+  const daysLeft = days - now.getDate() + 1;
+  const left = inc - fix - exp;
+  const perDay = Math.floor((left + spentToday) / daysLeft);   // fixé au début de la journée
+  const todayLeft = perDay - spentToday;
+  const after = daysLeft > 1 ? Math.floor(left / (daysLeft - 1)) : 0;
+  return {today, month, mine, inc, fix, exp, days, daysLeft, left, perDay, todayLeft, after};
+}
+
+function render() {
+  if (!ready) return;
+  const now = new Date(), m = compute(now);
+  const monthName = now.toLocaleDateString('fr-BE', {month:'long', year:'numeric'});
+  $('month').textContent = monthName;
+  $('note').hidden = !isDemo();
+
+  let lead, amount, sub, bad = false;
+  if (!m.inc) {
+    lead = 'Commence par ce que tu reçois'; amount = eur(0); sub = 'Ajoute une « rentrée d\'argent » : bourse, job, parents.';
+  } else if (m.left < 0) {
+    bad = true; lead = 'Il te manque'; amount = eur(-m.left); sub = 'pour finir le mois.';
+  } else {
+    lead = 'Reste ce mois-ci'; amount = eur(m.left);
+    sub = '';
+  }
+  $('lead').textContent = lead; $('amount').textContent = amount; $('sub').textContent = sub;
+  $('hero').classList.toggle('bad', bad);
+
+  renderChart(m, now);
+  $('sInc').textContent = eur(m.inc); $('sFix').textContent = '− ' + eur(m.fix);
+  $('sExp').textContent = '− ' + eur(m.exp); $('sLeft').textContent = eur(m.left);
+  renderList(m);
+  renderVerdict(m);
+  renderPlan();
+  renderSmall();
+  $('date').max = m.today;
+  $('date').min = m.month + '-01';
+  if (!$('date').value || $('date').value.slice(0, 7) !== m.month) $('date').value = m.today;
+}
+
+let chartData = null;
+
+function niceStep(range) {
+  const raw = range / 4, mag = 10 ** Math.floor(Math.log10(raw));
+  return [1, 2, 2.5, 5, 10].map(k => k * mag).find(v => v >= raw);
+}
+
+// Reste en fin de journée (courbe) et dépenses du jour (barres), avec chacun son échelle.
+function renderChart(m, now) {
+  const spent = Array(m.days).fill(0);
+  for (const x of m.mine) if (x.kind === 'exp') spent[+x.date.slice(8) - 1] += x.cents;
+  const today = now.getDate(), start = m.inc - m.fix;
+  let run = start;
+  const left = spent.slice(0, today).map(v => run -= v);
+  chartData = {month: m.month, days: m.days, today, start, spent, left};
+  if (!selectedDay || selectedDay > today) selectedDay = today;
+  $('rows').replaceChildren(...left.map((v, i) => {
+    const tr = document.createElement('tr');
+    for (const text of [longDay(dayIso(i + 1)), eur(spent[i]), eur(v)]) {
+      const td = document.createElement('td'); td.textContent = text; tr.append(td);
+    }
+    return tr;
+  }));
+  drawChart();
+}
+
+const dayIso = d => `${chartData.month}-${String(d).padStart(2, '0')}`;
+
+function drawChart() {
+  if (!chartData) return;
+  const {days, today, start, spent, left} = chartData;
+  const W = Math.max(260, $('chart').clientWidth), H = 300, L = 52, R = 8;
+  const top = 22, bottom = 184, barTop = 222, barBase = 280;
+  const step = niceStep(Math.max(start, 0, ...left) - Math.min(0, ...left) || 10000);
+  const hi = Math.max(step, Math.ceil(Math.max(start, ...left) / step) * step), lo = Math.floor(Math.min(0, ...left) / step) * step;
+  const x = d => L + (W - L - R) * d / (days + .5);
+  const y = v => bottom - (bottom - top) * (v - lo) / (hi - lo);
+  const barStep = niceStep(Math.max(...spent) || 2000) * 2;
+  const barHi = Math.max(barStep, Math.ceil(Math.max(...spent) / barStep) * barStep);
+  const axis = c => new Intl.NumberFormat('fr-BE', {maximumFractionDigits: 2}).format(c / 100) + ' €';
+  const line = (x1, y1, x2, y2, cls) => `<line class="${cls}" x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}"/>`;
+  const text = (tx, ty, t, anchor = 'end', cls = '') => `<text class="${cls}" x="${tx}" y="${ty}" text-anchor="${anchor}">${t}</text>`;
+  let out = text(0, 10, 'Reste', 'start', 'title');
+  for (let v = lo; v <= hi; v += step) out += line(L, y(v), W - R, y(v), v === 0 ? 'zero' : 'grid') + text(L - 8, y(v) + 4, axis(v));
+  out += line(x(0), y(Math.max(start, 0)), x(days), y(0), 'pace');
+  out += `<polyline class="left" points="${[start, ...left].map((v, d) => `${x(d)},${y(v)}`).join(' ')}"/>`;
+  out += text(0, barTop - 12, 'Dépensé par jour', 'start', 'title');
+  for (const v of [0, barHi / 2, barHi]) {
+    const by = barBase - (barBase - barTop) * v / barHi;
+    out += line(L, by, W - R, by, v ? 'grid' : 'zero') + text(L - 8, by + 4, axis(v));
+  }
+  const bw = Math.max(2, (W - L - R) / days - 3);
+  spent.forEach((v, i) => {
+    const h = (barBase - barTop) * v / barHi;
+    if (v) out += `<rect class="spent" x="${x(i + 1) - bw / 2}" y="${barBase - h}" width="${bw}" height="${h}" rx="1"/>`;
+  });
+  for (const d of [1, 5, 10, 15, 20, 25, days]) out += text(x(d), H - 4, d, 'middle');
+  const d = selectedDay;
+  out += line(x(d), top, x(d), barBase, 'cursor') + `<circle class="dot" cx="${x(d)}" cy="${y(left[d - 1])}" r="4.5"/>`;
+  $('chart').innerHTML = `<svg viewBox="0 0 ${W} ${H}" height="${H}" aria-hidden="true">${out}</svg>`;
+  const pace = Math.round(start * (1 - d / days)), gap = left[d - 1] - pace;
+  $('dayInfo').textContent = `${longDay(dayIso(d))} : dépensé ${eur(spent[d - 1])}, reste ${eur(left[d - 1])} (${gap >= 0 ? '+' : '−'}${eur(Math.abs(gap))} sur le rythme)`;
+  chartData.pick = px => Math.min(today, Math.max(1, Math.round((px - L) / (W - L - R) * (days + .5))));
+}
+
+function pickDay(day) { if (chartData && day !== selectedDay) { selectedDay = day; drawChart(); } }
+const fromPointer = e => chartData && pickDay(chartData.pick(e.clientX - $('chart').getBoundingClientRect().left));
+$('chart').addEventListener('pointermove', fromPointer);
+$('chart').addEventListener('pointerdown', fromPointer);
+$('chart').addEventListener('keydown', e => {
+  const move = {ArrowLeft: -1, ArrowRight: 1}[e.key];
+  if (!move || !chartData) return;
+  e.preventDefault();
+  pickDay(Math.min(chartData.today, Math.max(1, selectedDay + move)));
+});
+new ResizeObserver(() => drawChart()).observe($('chart'));
+
+function renderList(m) {
+  const order = {exp:0, fix:1, inc:2};
+  const rows = [...m.mine].sort((a, b) => order[a.kind] - order[b.kind] || b.date.localeCompare(a.date));
+  if (!rows.length) {
+    const li = document.createElement('li');
+    li.textContent = 'Rien pour ce mois. Tes ajouts apparaîtront ici.';
+    $('list').replaceChildren(li);
+    return;
+  }
+  $('list').replaceChildren(...rows.map(x => {
+    const li = document.createElement('li'), info = document.createElement('div'), small = document.createElement('small'), value = document.createElement('strong');
+    info.textContent = x.label || x.cat;
+    small.textContent = x.kind === 'exp' ? `${x.cat}, ${longDay(x.date)}` : `${x.kind === 'inc' ? 'Rentrée' : 'Charge fixe'}${x.scope === 'monthly' ? ', chaque mois' : ''}`;
+    info.append(small);
+    value.textContent = (x.kind === 'inc' ? '+ ' : '− ') + eur(x.cents);
+    li.append(info, value);
+    if (!isDemo()) {
+      const b = document.createElement('button');
+      const sure = pendingDelete === x.id;
+      b.type = 'button';
+      b.textContent = sure ? 'Confirmer' : 'Retirer';
+      b.className = sure ? 'sure' : '';
+      b.setAttribute('aria-label', `${b.textContent} : ${x.label || x.cat}`);
+      b.onclick = () => {
+        if (pendingDelete === x.id) { pendingDelete = null; remove(x.id); return; }
+        pendingDelete = x.id; render();
+        setTimeout(() => { if (pendingDelete === x.id) { pendingDelete = null; render(); } }, 3000);
+      };
+      li.append(b);
+    }
+    return li;
+  }));
+}
+
+function renderVerdict(m) {
+  const raw = $('price').value.trim();
+  const v = $('verdict');
+  if (!raw) { v.textContent = 'Tape un prix pour voir ce que ça change. Rien n\'est enregistré.'; return; }
+  const c = parseMoney(raw);
+  if (c === null) { v.textContent = 'Écris un prix comme 35 ou 12,50.'; return; }
+  const rest = m.left - c;
+  v.textContent = rest < 0
+    ? `Non : il te manquerait ${eur(-rest)} pour finir le mois.`
+    : `Oui. Il te resterait ${eur(rest)} sur le mois au lieu de ${eur(m.left)}.`;
+}
+
+/* ---------- plan nourriture ---------- */
+
+const cap = () => +document.querySelector('[name=cap]:checked').value;
+const budget = () => parseMoney($('foodBudget').value);
+const done = () => { const month = iso(new Date()).slice(0, 7); return [...items.values()].filter(x => x.kind === 'ok' && x.scope === month); };
+
+function renderPlan() {
+  const c = cap(), b = budget(), total = c * 30;
+  $('capText').textContent = `${eur(total)} en 30 jours`;
+  $('capGain').textContent = b === null ? 'Écris un budget comme 400.'
+    : b >= total ? `Économie : ${eur(b - total)} sur ${eur(b)}`
+    : `Avec ${eur(b)}, ce maximum est trop haut : il manquerait ${eur(total - b)}.`;
+  const ok = done();
+  $('challenge').replaceChildren(...Array.from({length:30}, (_, i) => {
+    const id = `ok-${iso(new Date()).slice(0, 7)}-${i + 1}`, on = ok.some(x => x.id === id);
+    const el = document.createElement('button');
+    el.type = 'button'; el.textContent = i + 1; el.disabled = !ready;
+    el.setAttribute('aria-pressed', on);
+    el.onclick = async () => {
+      await (on ? remove(id) : save({id, kind:'ok', cents:c, scope:iso(new Date()).slice(0, 7)}));
+      renderPlan();
+    };
+    return el;
+  }));
+  // Économie par rapport à 1/30 du budget, avec le maximum choisi le jour où la case a été cochée.
+  const saved = b === null ? 0 : ok.reduce((t, x) => t + Math.max(0, b / 30 - x.cents), 0);
+  $('score').textContent = `${ok.length} / 30 jours, ${eur(Math.round(saved))} gardés`;
+}
+
+document.querySelectorAll('[name=cap]').forEach(r => r.addEventListener('change', renderPlan));
+$('foodBudget').addEventListener('input', renderPlan);
+
+/* ---------- petites dépenses ---------- */
+
+const SMALL = [
+  {name:'Train', price:500, kcal:0, cat:'Transport'},
+  {name:'Quick', price:1200, kcal:1000, cat:'Repas dehors'},
+  {name:'Latte', price:120, kcal:150, cat:'Repas dehors'},
+  {name:'Sandwich', price:390, kcal:450, cat:'Repas dehors'},
+  {name:'Canette', price:110, kcal:140, cat:'Repas dehors'},
+];
+const PRICE_KEY = 'findemois.prix2';
+let prices = {};
+try { prices = JSON.parse(localStorage.getItem(PRICE_KEY)) || {}; } catch {}
+const priceOf = it => prices[it.name] || it.price;
+const num = n => new Intl.NumberFormat('fr-BE').format(n);
+
+// La semaine va du dimanche au samedi. back = 1 : la semaine d'avant.
+function week(back = 0) {
+  const d = new Date(); d.setHours(12, 0, 0, 0);
+  d.setDate(d.getDate() - d.getDay() - 7 * back);
+  const from = iso(d); d.setDate(d.getDate() + 6);
+  return [from, iso(d)];
+}
+const bought = (it, [from, to]) => [...items.values()]
+  .filter(x => x.kind === 'exp' && x.label === it.name && x.date >= from && x.date <= to)
+  .sort((a, b) => a.id.localeCompare(b.id));
+const sumCents = list => list.reduce((t, x) => t + x.cents, 0);
+
+function renderSmall() {
+  const now = week();
+  SMALL.forEach((it, i) => {
+    const n = bought(it, now).length;
+    $('n' + i).textContent = n;
+    $('minus' + i).disabled = !ready || !n;
+    $('plus' + i).disabled = !ready;
+  });
+  const rows = SMALL.map(it => ({it, list: bought(it, now)})).filter(r => r.list.length);
+  const total = sumCents(rows.flatMap(r => r.list));
+  const kcal = rows.reduce((t, r) => t + r.list.length * r.it.kcal, 0);
+  $('weekTitle').textContent = `Du ${longDay(now[0])} au ${longDay(now[1])}`;
+  $('weekText').textContent = rows.map(r => `${r.list.length} × ${r.it.name} : ${eur(sumCents(r.list))}`).join('\n');
+  $('weekTotal').textContent = rows.length ? `Total ${eur(total)}${kcal ? `, environ ${num(kcal)} kcal` : ''}` : 'Total 0,00 €';
+  const before = SMALL.flatMap(it => bought(it, week(1)));
+  $('lastWeek').textContent = before.length
+    ? `Semaine d'avant : ${eur(sumCents(before))}. ${total <= sumCents(before) ? 'Écart en moins' : 'Écart en plus'} cette semaine : ${eur(Math.abs(sumCents(before) - total))}.` : '';
+}
+
+$('tiles').replaceChildren(...SMALL.map((it, i) => {
+  const tile = document.createElement('div');
+  tile.className = 'tile';
+  tile.innerHTML = `<strong>${it.name}</strong>
+    <input type="text" id="p${i}" inputmode="decimal" autocomplete="off" aria-label="Prix ${it.name} en euros">
+    <div><button type="button" id="minus${i}" aria-label="Enlever ${it.name}" disabled>−</button><b id="n${i}">0</b><button type="button" id="plus${i}" aria-label="Ajouter ${it.name}" disabled>+</button></div>`;
+  return tile;
+}));
+SMALL.forEach((it, i) => {
+  const input = $('p' + i);
+  const show = () => { input.value = (priceOf(it) / 100).toFixed(2).replace('.', ',') + ' €'; };
+  show();
+  input.addEventListener('change', () => {
+    const c = parseMoney(input.value);
+    if (c !== null) { prices[it.name] = c; try { localStorage.setItem(PRICE_KEY, JSON.stringify(prices)); } catch {} }
+    show();
+  });
+  $('plus' + i).onclick = () => {
+    const date = iso(new Date());
+    start();
+    save({id:newId(), kind:'exp', label:it.name, cents:priceOf(it), cat:it.cat, date, scope:date.slice(0, 7)});
+  };
+  $('minus' + i).onclick = () => { const last = bought(it, week()).pop(); if (last) remove(last.id); };
+});
+
+/* ---------- enregistrement ---------- */
+
+function showError(text) { $('error').textContent = text; $('error').hidden = !text; }
+
+function persistLocal() {
+  try { localStorage.setItem(LOCAL_KEY, JSON.stringify([...items.values()])); }
+  catch { $('where').textContent = 'Ce navigateur ne permet pas d\'enregistrer : tes chiffres seront perdus à la fermeture.'; }
+}
+
+function save(x) {
+  if (col) return col.doc(x.id).set(x).catch(() => showError('Pas enregistré. Vérifie ta connexion et réessaie.'));
+  items.set(x.id, x); persistLocal(); render();
+}
+
+function remove(id) {
+  if (col) return col.doc(id).delete().catch(() => showError('Pas retiré. Vérifie ta connexion et réessaie.'));
+  items.delete(id); persistLocal(); render();
+}
+
+// Retient que la personne a commencé, pour ne plus remontrer les exemples.
+const start = () => { if (!items.has('meta')) save({id:'meta', kind:'meta', scope:'meta'}); };
+
+function loaded() { ready = true; $('submit').disabled = false; render(); }
+
+function loadLocal() {
+  try { items = new Map(JSON.parse(localStorage.getItem(LOCAL_KEY) || '[]').map(x => [x.id, x])); } catch {}
+  $('where').textContent = 'Tes chiffres restent dans ce navigateur.';
+  loaded();
+}
+
+function subscribe(collection) {
+  const month = iso(new Date()).slice(0, 7);
+  subscribedMonth = month;
+  if (unsubscribe) unsubscribe();
+  const slow = setTimeout(() => { $('lead').textContent = 'Tes chiffres ne répondent pas encore. Patiente ou reviens plus tard.'; }, 10000);
+  unsubscribe = collection.where('scope', 'in', [month, week(1)[0].slice(0, 7), week()[0].slice(0, 7), 'monthly', 'meta']).onSnapshot(snap => {
+    if (snap.metadata.fromCache && snap.empty) return;
+    clearTimeout(slow);
+    items = new Map(snap.docs.map(d => [d.id, d.data()]));
+    loaded();
+  }, () => {
+    clearTimeout(slow);
+    $('lead').textContent = 'Impossible de lire tes chiffres pour l\'instant.';
+    $('submit').disabled = true;
+  });
+}
+
+async function boot() {
+  if (window.claude?.use) {
+    const [db, user] = await Promise.all([window.claude.use('db'), window.claude.use('user')]);
+    const id = db && user ? await user.id() : null;
+    if (id) {
+      col = db.collection('data/users/' + id);
+      $('where').textContent = 'Enregistré dans ton compte. Les autres personnes ne voient pas tes chiffres.';
+      subscribe(col);
+      return;
+    }
+  }
+  loadLocal();
+}
+
+/* ---------- interactions ---------- */
+
+function syncKind() {
+  const kind = document.querySelector('[name=kind]:checked').value;
+  const exp = kind === 'exp';
+  $('cats').hidden = $('dateField').hidden = !exp;
+  $('monthlyField').hidden = exp;
+  $('labelTitle').textContent = exp ? 'Quoi ? (facultatif)' : 'Nom';
+  $('label').placeholder = exp ? '' : kind === 'fix' ? 'Loyer' : 'Bourse';
+  $('submit').textContent = exp ? 'Ajouter la dépense' : kind === 'fix' ? 'Ajouter la charge' : 'Ajouter la rentrée';
+  showError('');
+}
+
+document.querySelectorAll('[name=kind]').forEach(r => r.addEventListener('change', syncKind));
+
+$('addForm').addEventListener('submit', event => {
+  event.preventDefault();
+  if (!ready) return;
+  const kind = document.querySelector('[name=kind]:checked').value;
+  const cents = parseMoney($('money').value);
+  const label = $('label').value.trim();
+  if (cents === null) return showError('Écris un montant plus grand que zéro, par exemple 12,50.');
+  if (kind !== 'exp' && !label) return showError('Donne un nom, par exemple « Loyer » ou « Bourse ».');
+  const today = iso(new Date());
+  const date = kind === 'exp' ? ($('date').value || today) : today;
+  if (date > today) return showError('Une dépense ne peut pas être dans le futur.');
+  showError('');
+  const scope = kind !== 'exp' && $('monthly').checked ? 'monthly' : date.slice(0, 7);
+  start();
+  save({id:newId(), kind, label, cents, cat: kind === 'exp' ? document.querySelector('[name=cat]:checked').value : '', date, scope});
+  $('money').value = ''; $('label').value = '';
+});
+
+$('startEmpty').addEventListener('click', () => { start(); $('kInc').click(); $('money').focus(); });
+$('price').addEventListener('input', () => { if (ready) renderVerdict(compute(new Date())); });
+
+// Au retour sur la page, le jour ou le mois a pu changer.
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) return;
+  if (col && subscribedMonth !== iso(new Date()).slice(0, 7)) subscribe(col);
+  else render();
+});
+
+/* ---------- onglets ---------- */
+function showView() {
+  const name = ['semaine', 'mois', 'plan'].find(n => location.hash === '#' + n) || 'semaine';
+  document.querySelectorAll('.view').forEach(v => v.hidden = v.id !== 'v-' + name);
+  document.querySelectorAll('.tabs a').forEach(a => a.hash === '#' + name ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current'));
+}
+addEventListener('hashchange', showView);
+showView();
+$('startEmpty').addEventListener('click', () => { location.hash = 'semaine'; showView(); $('addFold').open = true; $('money').focus(); });
+
+syncKind();
+renderPlan();
+boot().catch(() => { $('lead').textContent = 'La page n\'a pas pu charger tes chiffres.'; });
+</script>
+<script type="module">const h=self.claude?.hot,$=i=>document.getElementById(i),v=e=>/checkbox|radio/.test(e.type)?e.checked:e.value,was={},t={},L=new Promise(r=>addEventListener('DOMContentLoaded',r)).then(()=>document.querySelectorAll('input,textarea,select').forEach(e=>{if(/^[cr]|-o/.test(e.type)||!/[^a-z](file|select-m.*|pass(wd|words?|code|phrase|port)?|pwd|[a-z]*(secret|token)|(api|private)[\W_]*keys?|cc(n.*)?|(credit|debit)?card(n.*)?|cv[vc]|security[\W_]*(code|num.*)|ssn|iban|pin(code)?|t?otp|(account|routing)[\W_]*n(um(ber)?|o)|one-time)[^a-z]/i.test(['',e.type,e.id,e.name,e.autocomplete,e.ariaLabel,e.placeholder,e.labels?.[0]?.textContent,''].join().replace(/[A-Z]+/g,c=>' '+c)))was[e.id]=v(e)}));let n=0;for(const x of['keydown','pointerdown'])addEventListener(x,e=>e.isTrusted&&(n=0),true);addEventListener('input',e=>{t[e.target.id]=1;h?.snapshot(()=>({_:Object.keys(t).filter(i=>i in was&&$(i)).map(i=>[i,was[i],v($(i))]),n:n+1}))},true);h?.ready(async d=>{await L;if((n=d.n|0)<9)d._?.forEach(([i,a,b])=>{const e=$(i),c=e&&v(e);if(e&&was[i]===a&&c!==b)if(b===!!b)e.click();else if(e.value=b,e.value!==b)e.value=c;else for(const x of['input','change'])e.dispatchEvent(new Event(x,{bubbles:true}))})})</script>
+<script>if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js');</script>
+</body>
+</html>
